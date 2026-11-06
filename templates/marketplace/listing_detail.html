@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+<div class="mx-auto max-w-2xl px-6 py-12">
+  <h1 class="font-display text-3xl text-ink">{{ listing.title }}</h1>
+  <p class="mt-1 text-ink/60">
+    {{ listing.provider.user.get_full_name|default:listing.provider.user.username }}
+    {% if listing.provider.postcode %} · {{ listing.provider.postcode }}{% endif %}
+  </p>
+
+  {% if listing.provider.dbs_status == "VERIFIED" %}
+    <span class="mt-3 inline-block rounded-full bg-moss/10 px-3 py-1 text-xs text-mossDark">DBS verified</span>
+  {% endif %}
+
+  <p class="mt-6 text-ink/80 leading-relaxed">{{ listing.description }}</p>
+
+  {% if listing.provider.bio %}
+    <div class="mt-6 rounded-md border border-ink/10 p-5">
+      <h2 class="font-display text-lg text-ink">About {{ listing.provider.user.first_name|default:"this provider" }}</h2>
+      <p class="mt-2 text-sm text-ink/70">{{ listing.provider.bio }}</p>
+    </div>
+  {% endif %}
+
+  {% if listing.provider.hourly_rate_pence %}
+    <p class="mt-6 text-lg font-medium text-ink">{{ listing.provider.hourly_rate_pence|pence_to_pounds }} / hour</p>
+  {% endif %}
+
+  {% if listing.provider.is_bookable %}
+    <a href="{% url 'request_booking' listing.id %}" class="mt-6 inline-block rounded-sm bg-moss px-8 py-3 text-paper hover:bg-mossDark">
+      Request a booking
+    </a>
+  {% else %}
+    <p class="mt-6 text-sm text-ink/50">This provider isn't currently accepting bookings.</p>
+  {% endif %}
+</div>
+{% endblock %}

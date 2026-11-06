@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-md px-6 py-16">
+  <h1 class="font-display text-3xl text-ink">Create your account</h1>
+
+  <form method="post" class="mt-8 space-y-4">
+    {% csrf_token %}
+
+    <div>
+      <label class="mb-1 block text-sm text-ink/70">I am...</label>
+      <div class="flex gap-4">
+        {% for radio in form.role %}
+          <label class="flex items-center gap-2 text-sm text-ink/80">
+            {{ radio.tag }} {{ radio.choice_label }}
+          </label>
+        {% endfor %}
+      </div>
+      {% if form.role.errors %}<p class="text-sm text-clay">{{ form.role.errors.0 }}</p>{% endif %}
+    </div>
+
+    <div id="category-field">
+      <label class="mb-1 block text-sm text-ink/70">Service category (providers only)</label>
+      {{ form.category }}
+      {% if form.category.errors %}<p class="text-sm text-clay">{{ form.category.errors.0 }}</p>{% endif %}
+    </div>
+
+    {% for field in form %}
+      {% if field.name != "role" and field.name != "category" %}
+        <div>
+          <label class="mb-1 block text-sm text-ink/70">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-sm text-clay">{{ field.errors.0 }}</p>{% endif %}
+          {% if field.help_text %}<p class="text-xs text-ink/40">{{ field.help_text }}</p>{% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    <button type="submit" class="w-full rounded-sm bg-moss px-6 py-3 text-paper hover:bg-mossDark">
+      Create account
+    </button>
+  </form>
+</div>
+
+{% comment %}
+  Basic styling for Django's default widgets, and a small pattern
+  showing/hiding the "category" field based on role — this is the one
+  bit of plain JS in the template, no framework needed.
+{% endcomment %}
+<style>
+  #category-field input, #category-field select,
+  form input[type="text"], form input[type="email"], form input[type="password"] {
+    width: 100%;
+    border: 1px solid rgba(43,38,32,0.2);
+    border-radius: 2px;
+    padding: 0.5rem 0.75rem;
+    background: white;
+  }
+</style>
+<script>
+  function syncCategoryVisibility() {
+    const providerRadio = document.querySelector('input[name="role"][value="PROVIDER"]');
+    const field = document.getElementById('category-field');
+    field.style.display = providerRadio && providerRadio.checked ? 'block' : 'none';
+  }
+  document.querySelectorAll('input[name="role"]').forEach(el => el.addEventListener('change', syncCategoryVisibility));
+  document.addEventListener('DOMContentLoaded', syncCategoryVisibility);
+</script>
+{% endblock %}

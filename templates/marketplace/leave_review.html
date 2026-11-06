@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-md px-6 py-12">
+  <h1 class="font-display text-3xl text-ink">Leave a review</h1>
+  <p class="mt-2 text-sm text-ink/60">
+    For your booking with {{ booking.provider.user.get_full_name|default:booking.provider.user.username }}
+  </p>
+
+  <form method="post" class="mt-8 space-y-5">
+    {% csrf_token %}
+    {% for field in form %}
+      <div>
+        <label class="mb-1 block text-sm text-ink/70">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="mt-1 text-sm text-clay">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+    {% endfor %}
+
+    <p class="text-xs text-ink/40">
+      Reviews are checked by our team before appearing publicly, usually within a day.
+    </p>
+
+    <button type="submit" class="w-full rounded-sm bg-moss px-6 py-3 text-paper hover:bg-mossDark">
+      Submit review
+    </button>
+  </form>
+</div>
+<style>
+  form select, form textarea {
+    width: 100%; border: 1px solid rgba(43,38,32,0.2); border-radius: 2px;
+    padding: 0.5rem 0.75rem; background: white;
+  }
+</style>
+{% endblock %}

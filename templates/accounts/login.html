@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-md px-6 py-16">
+  <h1 class="font-display text-3xl text-ink">Log in</h1>
+
+  <form method="post" class="mt-8 space-y-4">
+    {% csrf_token %}
+    {% for field in form %}
+      <div>
+        <label class="mb-1 block text-sm text-ink/70">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="text-sm text-clay">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="w-full rounded-sm bg-moss px-6 py-3 text-paper hover:bg-mossDark">
+      Log in
+    </button>
+  </form>
+</div>
+<style>
+  form input { width: 100%; border: 1px solid rgba(43,38,32,0.2); border-radius: 2px; padding: 0.5rem 0.75rem; background: white; }
+</style>
+{% endblock %}

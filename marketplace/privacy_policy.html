@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-2xl px-6 py-16">
+  <h1 class="font-display text-3xl text-ink">Privacy Policy</h1>
+  <p class="mt-2 text-sm text-ink/50">Last updated: [add date before publishing]</p>
+
+  <div class="mt-8 rounded-md border border-clay/40 bg-clay/10 p-4 text-sm text-clay">
+    <strong>Placeholder notice:</strong> this page is a starting draft, not
+    a finished legal document. Before real users sign up, this needs
+    review by whoever handles Flori Home Circle's legal/compliance - UK
+    GDPR and the Data Protection Act 2018 set specific requirements,
+    especially around the DBS/criminal-record data collected from
+    providers, which is "special category data."
+  </div>
+
+  <div class="mt-8 space-y-6 text-sm leading-relaxed text-ink/70">
+    <section>
+      <h2 class="font-display text-lg text-ink">What we collect</h2>
+      <p class="mt-2">
+        When you create an account, we collect your name, email address,
+        and password. If you sign up as a provider, we also collect your
+        postcode, service details, and - for safety vetting - your date
+        of birth, DBS certificate number, a photo of your DBS certificate,
+        and your DBS Update Service status.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="font-display text-lg text-ink">Why we collect it</h2>
+      <p class="mt-2">
+        Account details are used to run your account and process bookings.
+        Provider DBS information is used solely to verify you're safe to
+        work with vulnerable people and families, in line with our duty to
+        keep clients safe.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="font-display text-lg text-ink">Who can see it</h2>
+      <p class="mt-2">
+        Your DBS information is visible only to our internal vetting team
+        - never shown on your public profile, and never shared with
+        clients directly. Payment details are handled by Stripe and never
+        stored on our own servers.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="font-display text-lg text-ink">How long we keep it</h2>
+      <p class="mt-2">
+        [To be defined with legal input - typically DBS-related data is
+        kept only as long as necessary to confirm eligibility, per DBS's
+        own code of practice, then securely deleted.]
+      </p>
+    </section>
+
+    <section>
+      <h2 class="font-display text-lg text-ink">Your rights</h2>
+      <p class="mt-2">
+        Under UK GDPR, you can ask to see, correct, or delete the personal
+        data we hold about you. Contact us at [add contact email] to make
+        a request.
+      </p>
+    </section>
+  </div>
+</div>
+{% endblock %}

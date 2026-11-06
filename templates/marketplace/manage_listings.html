@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-2xl px-6 py-12">
+  <div class="flex items-center justify-between">
+    <h1 class="font-display text-3xl text-ink">Your listings</h1>
+    <a href="{% url 'create_listing' %}" class="rounded-sm bg-moss px-4 py-2 text-sm text-paper hover:bg-mossDark">+ New listing</a>
+  </div>
+
+  <div class="mt-8 grid gap-4">
+    {% for listing in listings %}
+      <a href="{% url 'edit_listing' listing.id %}" class="block rounded-md border border-ink/10 p-5 hover:border-moss">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-lg text-ink">{{ listing.title }}</h2>
+          <span class="rounded-full px-3 py-1 text-xs {% if listing.active %}bg-moss/10 text-mossDark{% else %}bg-sand text-ink/50{% endif %}">
+            {% if listing.active %}Active{% else %}Inactive{% endif %}
+          </span>
+        </div>
+        <p class="mt-2 text-sm text-ink/70">{{ listing.description|truncatewords:20 }}</p>
+      </a>
+    {% empty %}
+      <p class="text-ink/50">No listings yet — create one so clients can find you.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+<div class="mx-auto max-w-3xl px-6 py-12">
+  <h1 class="font-display text-3xl text-ink">Your dashboard</h1>
+
+  {% if not profile.stripe_onboarded %}
+    <div class="mt-4 rounded-md border border-clay/40 bg-clay/10 p-4 text-sm text-clay">
+      You need to finish payment setup before clients can book you.
+      <a href="{% url 'stripe_onboarding' %}" class="underline">Set up payouts with Stripe</a>.
+    </div>
+  {% endif %}
+
+  {% if profile.approval_status != "APPROVED" %}
+    <div class="mt-4 rounded-md border border-ink/20 bg-sand p-4 text-sm text-ink/70">
+      Your profile status: <strong>{{ profile.get_approval_status_display }}</strong>.
+      A team member will review your DBS check and references before you go live.
+    </div>
+  {% endif %}
+
+  <h2 class="mt-10 font-display text-xl text-ink">Booking requests</h2>
+  <div class="mt-4 grid gap-4">
+    {% for booking in bookings %}
+      <div class="rounded-md border border-ink/10 p-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-display text-lg text-ink">{{ booking.listing.title }}</h3>
+            <p class="text-sm text-ink/60">
+              {{ booking.client.user.get_full_name|default:booking.client.user.username }}
+              · {{ booking.start_date }}
+            </p>
+          </div>
+          <span class="rounded-full bg-sand px-3 py-1 text-xs text-ink/70">{{ booking.get_status_display }}</span>
+        </div>
+        <p class="mt-2 text-sm text-ink/70">You'll receive {{ booking.provider_payout_pence|pence_to_pounds }} for this booking.</p>
+
+        {% if booking.status == "REQUESTED" %}
+          <div class="mt-4 flex gap-3">
+            <form method="post" action="{% url 'accept_booking' booking.id %}">
+              {% csrf_token %}
+              <button class="rounded-sm bg-moss px-4 py-2 text-sm text-paper hover:bg-mossDark">Accept</button>
+            </form>
+            <form method="post" action="{% url 'decline_booking' booking.id %}">
+              {% csrf_token %}
+              <button class="rounded-sm border border-ink/20 px-4 py-2 text-sm text-ink/70 hover:border-ink/40">Decline</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="text-ink/50">No booking requests yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

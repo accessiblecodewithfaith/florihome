@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="mx-auto max-w-lg px-6 py-12">
+  <h1 class="font-display text-3xl text-ink">Edit your profile</h1>
+  <p class="mt-2 text-sm text-ink/60">
+    DBS status and approval are managed by our team - everything else is up to you.
+  </p>
+
+  {% if profile.approval_status == "PENDING" %}
+    <div class="mt-4 rounded-md border border-ink/20 bg-sand/60 p-4 text-sm text-ink/70">
+      Your account is pending review. Once you submit your DBS check and
+      references to our team, we'll verify them and approve your profile
+      - usually within a day or two. You can keep editing your profile
+      in the meantime.
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="mt-8 space-y-5">
+    {% csrf_token %}
+    {% for field in form %}
+      <div>
+        <label class="mb-1 block text-sm text-ink/70">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<p class="mt-1 text-sm text-clay">{{ field.errors.0 }}</p>{% endif %}
+        {% if field.help_text %}<p class="mt-1 text-xs text-ink/40">{{ field.help_text }}</p>{% endif %}
+      </div>
+    {% endfor %}
+
+    <button type="submit" class="w-full rounded-sm bg-moss px-6 py-3 text-paper hover:bg-mossDark">
+      Save profile
+    </button>
+  </form>
+</div>
+<style>
+  form input[type="text"], form input[type="number"], form textarea, form select {
+    width: 100%; border: 1px solid rgba(43,38,32,0.2); border-radius: 2px;
+    padding: 0.5rem 0.75rem; background: white;
+  }
+</style>
+{% endblock %}
