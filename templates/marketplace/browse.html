@@ -1,44 +1,115 @@
 {% extends "base.html" %}
 {% load money %}
+{% block title %}Browse providers | Flori Home Circle{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl px-6 py-12">
-  <h1 class="font-display text-3xl text-ink">Browse providers</h1>
+<div class="mx-auto max-w-5xl px-4 py-10 md:px-6 md:py-14">
+  <h1 class="text-3xl md:text-5xl">Browse providers</h1>
+  <p class="mt-2">Every provider shown here has passed our DBS and approval checks.</p>
 
-  <div class="mt-6 flex flex-wrap items-center gap-3">
-    <a href="{% url 'browse' %}" class="rounded-full border px-4 py-1.5 text-sm {% if not selected_category %}border-moss bg-moss text-paper{% else %}border-ink/20 text-ink/70{% endif %}">All</a>
-    <a href="{% url 'browse' %}?category=CARE" class="rounded-full border px-4 py-1.5 text-sm {% if selected_category == 'CARE' %}border-moss bg-moss text-paper{% else %}border-ink/20 text-ink/70{% endif %}">Care</a>
-    <a href="{% url 'browse' %}?category=CLEANING" class="rounded-full border px-4 py-1.5 text-sm {% if selected_category == 'CLEANING' %}border-moss bg-moss text-paper{% else %}border-ink/20 text-ink/70{% endif %}">Cleaning</a>
+  <form method="get" class="mt-8 grid gap-3 rounded-3xl border border-moss/15 bg-white p-4 shadow-[0_18px_40px_-24px_rgba(216,27,122,0.6)] sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <label for="category" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Service</label>
+      <select id="category" name="category" class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm">
+        <option value="">Any service</option>
+        <option value="CARE" {% if selected_category == "CARE" %}selected{% endif %}>Care</option>
+        <option value="CLEANING" {% if selected_category == "CLEANING" %}selected{% endif %}>Cleaning</option>
+      </select>
+    </div>
+    <div>
+      <label for="sub_type" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Type</label>
+      <select id="sub_type" name="sub_type" class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm">
+        <option value="">Any type</option>
+        <optgroup label="Care">
+          {% for value, label in care_types %}<option value="{{ value }}" {% if sub_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Cleaning">
+          {% for value, label in cleaning_types %}<option value="{{ value }}" {% if sub_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </div>
+    <div>
+      <label for="postcode" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Postcode</label>
+      <input id="postcode" type="text" name="postcode" value="{{ postcode }}" placeholder="e.g. SW1A 1AA"
+             class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm placeholder:text-neutral-500">
+    </div>
+    <div>
+      <label for="max_rate" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Max price per hour (&pound;)</label>
+      <input id="max_rate" type="number" min="0" step="1" name="max_rate" value="{{ max_rate }}" placeholder="e.g. 25"
+             class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm placeholder:text-neutral-500">
+    </div>
+    <div>
+      <label for="min_rating" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Minimum rating</label>
+      <select id="min_rating" name="min_rating" class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm">
+        <option value="">Any rating</option>
+        <option value="3" {% if min_rating == "3" %}selected{% endif %}>3 stars and up</option>
+        <option value="4" {% if min_rating == "4" %}selected{% endif %}>4 stars and up</option>
+        <option value="5" {% if min_rating == "5" %}selected{% endif %}>5 stars</option>
+      </select>
+    </div>
+    <div>
+      <label for="sort" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider">Sort by</label>
+      <select id="sort" name="sort" class="h-11 w-full rounded-2xl border-[1.5px] border-[#E7C3D3] bg-white px-3 text-sm">
+        <option value="">Nearest / default</option>
+        <option value="price_low" {% if sort == "price_low" %}selected{% endif %}>Price: low to high</option>
+        <option value="price_high" {% if sort == "price_high" %}selected{% endif %}>Price: high to low</option>
+        <option value="rating" {% if sort == "rating" %}selected{% endif %}>Highest rated</option>
+      </select>
+    </div>
+    <div class="flex gap-3 sm:col-span-2 lg:col-span-3">
+      <button type="submit" class="bg-moss h-11 flex-1 rounded-full px-6 text-sm font-semibold text-white sm:flex-none">Search</button>
+      <a href="{% url 'browse' %}" class="flex h-11 items-center rounded-full border-[1.5px] border-ink px-6 text-sm font-semibold">Clear</a>
+    </div>
+  </form>
 
-    <form method="get" class="ml-auto flex gap-2">
-      {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
-      <input type="text" name="postcode" value="{{ postcode }}" placeholder="Postcode (e.g. SW1A)"
-             class="rounded-sm border border-ink/20 bg-white px-3 py-1.5 text-sm" />
-      <button type="submit" class="rounded-sm border border-ink/20 px-3 py-1.5 text-sm text-ink/70 hover:border-ink/40">Search</button>
-    </form>
-  </div>
+  {% if postcode_not_found %}
+    <p class="mt-4 rounded-xl border border-clay/50 bg-clayLight px-4 py-3 text-sm">
+      We couldn't find that postcode, so we matched it as text instead. Try a full postcode like SW1A 1AA.
+    </p>
+  {% endif %}
 
-  <div class="mt-8 grid gap-5">
+  <p class="mt-6 text-sm font-medium">{{ listings|length }} provider{{ listings|length|pluralize }} found</p>
+
+  <div class="mt-4 grid gap-5">
     {% for listing in listings %}
-      <a href="{% url 'listing_detail' listing.id %}" class="block rounded-md border border-ink/10 bg-white/50 p-5 transition hover:border-moss">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h2 class="font-display text-lg text-ink">{{ listing.title }}</h2>
-            <p class="text-sm text-ink/60">
-              {{ listing.provider.user.get_full_name|default:listing.provider.user.username }}
-              {% if listing.provider.postcode %} · {{ listing.provider.postcode }}{% endif %}
-            </p>
-          </div>
-          {% if listing.provider.dbs_status == "VERIFIED" %}
-            <span class="whitespace-nowrap rounded-full bg-moss/10 px-3 py-1 text-xs text-mossDark">DBS verified</span>
+      <a href="{% url 'listing_detail' listing.id %}" class="hover:border-moss block rounded-3xl border border-moss/15 bg-white p-5 shadow-[0_18px_40px_-26px_rgba(216,27,122,0.6)] transition">
+        <div class="flex items-start gap-4">
+          {% if listing.provider.photo %}
+            <img src="{{ listing.provider.photo.url }}" alt="" class="h-20 w-20 flex-none rounded-full object-cover ring-2 ring-clay">
+          {% else %}
+            <div class="flex h-20 w-20 flex-none items-center justify-center rounded-full bg-mossLight font-display text-2xl font-bold ring-2 ring-clay">
+              {{ listing.provider.user.first_name|default:listing.provider.user.username|slice:":1"|upper }}
+            </div>
           {% endif %}
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 class="font-display text-xl font-bold">{{ listing.title }}</h2>
+                <p class="text-sm">
+                  {{ listing.provider.user.get_full_name|default:listing.provider.user.username }}
+                  {% if listing.provider.postcode %} &middot; {{ listing.provider.postcode }}{% endif %}
+                  {% if listing.distance_km %} &middot; {{ listing.distance_km }} km away{% endif %}
+                </p>
+              </div>
+              <span class="whitespace-nowrap rounded-full bg-mossLight px-3 py-1 text-xs font-semibold">DBS verified</span>
+            </div>
+            <p class="mt-2 text-sm">{{ listing.description|truncatechars:160 }}</p>
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+              {% if listing.provider.hourly_rate_pence %}
+                <span class="font-semibold">{{ listing.provider.hourly_rate_pence|pence_to_pounds }} / hour</span>
+              {% endif %}
+              {% if listing.review_count %}
+                <span>&#9733; {{ listing.avg_rating|floatformat:1 }} ({{ listing.review_count }} review{{ listing.review_count|pluralize }})</span>
+              {% else %}
+                <span>No reviews yet</span>
+              {% endif %}
+            </div>
+          </div>
         </div>
-        <p class="mt-3 text-sm text-ink/70">{{ listing.description }}</p>
-        {% if listing.provider.hourly_rate_pence %}
-          <p class="mt-3 text-sm font-medium text-ink">{{ listing.provider.hourly_rate_pence|pence_to_pounds }} / hour</p>
-        {% endif %}
       </a>
     {% empty %}
-      <p class="text-ink/50">No providers match yet — check back soon, or widen your search.</p>
+      <p class="rounded-3xl border border-moss/15 bg-white p-8 text-center">
+        No providers match yet. Try widening your search or clearing the filters.
+      </p>
     {% endfor %}
   </div>
 </div>

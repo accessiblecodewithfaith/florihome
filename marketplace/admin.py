@@ -1,18 +1,19 @@
 from django.contrib import admin
 from .models import ClientProfile, ProviderProfile, Listing, Booking, Review, Concern
 
+from django.urls import reverse
+from django.utils.html import format_html
+
 
 @admin.register(ProviderProfile)
 class ProviderProfileAdmin(admin.ModelAdmin):
-    # This list view IS the provider-approval workflow the business plan
-    # needs - no custom admin page had to be built for it.
     list_display = (
         "user", "category", "approval_status", "dbs_status",
         "dbs_on_update_service", "dbs_expires_at", "stripe_onboarded",
     )
     list_filter = ("approval_status", "dbs_status", "category", "stripe_onboarded", "dbs_on_update_service")
     search_fields = ("user__username", "user__email", "postcode", "dbs_certificate_number")
-    readonly_fields = ("dbs_consent_given_at",)
+    readonly_fields = ("dbs_consent_given_at", "dbs_certificate_link")
     fieldsets = (
         (None, {"fields": ("user", "category", "bio", "photo")}),
         ("Service details", {"fields": (
@@ -21,7 +22,7 @@ class ProviderProfileAdmin(admin.ModelAdmin):
         )}),
         ("DBS submission (provider-supplied - verify before approving)", {"fields": (
             "date_of_birth", "dbs_certificate_number", "dbs_on_update_service",
-            "dbs_certificate_photo", "dbs_consent_given", "dbs_consent_given_at",
+            "dbs_certificate_link", "dbs_consent_given", "dbs_consent_given_at",
         )}),
         ("Staff-verified status", {"fields": (
             "dbs_status", "dbs_verified_at", "dbs_expires_at",
@@ -31,21 +32,30 @@ class ProviderProfileAdmin(admin.ModelAdmin):
     )
     actions = ["approve_providers", "suspend_providers"]
 
-    @admin.action(description="Approve selected providers")
+    @admin.display(description="DBS certificate photo")
+    def dbs_certificate_link(self, obj):
+        if obj and obj.pk and obj.dbs_certificate_photo:
+            url = reverse("dbs_certificate_download", args=[obj.pk])
+            return format_html('<a href="{}" target="_blank" rel="noopener">View certificate (staff only)</a>', url)
+        return "Not uploaded"
+
+    @admin.action(description="Approve selected providers (DBS must be verified)")
     def approve_providers(self, request, queryset):
-        updated = queryset.update(approval_status=ProviderProfile.ApprovalStatus.APPROVED)
+        eligible = queryset.filter(dbs_status=ProviderProfile.DbsStatus.VERIFIED)
+        skipped = queryset.count() - eligible.count()
+        updated = eligible.update(approval_status=ProviderProfile.ApprovalStatus.APPROVED)
         self.message_user(request, f"{updated} provider(s) approved.")
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped} skipped: set DBS status to Verified first.",
+                level="warning",
+            )
 
     @admin.action(description="Suspend selected providers")
     def suspend_providers(self, request, queryset):
         updated = queryset.update(approval_status=ProviderProfile.ApprovalStatus.SUSPENDED)
         self.message_user(request, f"{updated} provider(s) suspended.")
-
-
-@admin.register(ClientProfile)
-class ClientProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "postcode")
-    search_fields = ("user__username", "user__email")
 
 
 @admin.register(Listing)

@@ -117,3 +117,73 @@ to me and I'll walk through it in plain terms.
 I'd suggest not touching deployment until the card-collection piece
 (item 1 above) is working locally — no point deploying a booking flow
 that can't actually take a payment yet.
+
+
+
+# Flori Home Circle
+
+A UK marketplace where families book DBS-checked carers and cleaners directly.
+Providers sign up, submit their DBS details, and are approved by an admin.
+Payments run through Stripe Connect, with an 11.5% platform commission
+(the provider keeps 88.5%).
+
+## Stack
+- Python / Django (server-rendered templates)
+- Tailwind CSS (Play CDN in development)
+- Stripe Connect (Express accounts, manual-capture PaymentIntents)
+- SQLite locally, Postgres in production
+- Docker + Gunicorn + WhiteNoise, deployed with Dokploy
+
+## Project layout
+- `accounts/` - custom user model, signup (with GDPR consent), login
+- `marketplace/` - provider profiles, listings, bookings, reviews, concerns, browse and search
+- `payments/` - commission maths (`pricing.py`) and Stripe services
+- `templates/` - all HTML templates
+- `static/` - site images
+
+## Run it locally (Windows)
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver 8010
+```
+Then open http://127.0.0.1:8010 and the admin at http://127.0.0.1:8010/admin/.
+Edit `.env` and set at least `SECRET_KEY`, and your Stripe **test** keys.
+
+## Environment variables
+See `.env.example` for the full list. Never commit a real `.env` file.
+
+## Branches
+- `staging` - test deployment; work and test here first
+- `main` - production; only merge tested code from `staging`
+
+## Admin workflow
+1. A provider signs up and submits DBS details and a certificate photo.
+2. Staff open the provider in `/admin/`, view the certificate (staff-only link),
+   verify it (for example through the DBS Update Service), then set DBS status to
+   Verified with verified and expiry dates.
+3. Staff use the "Approve selected providers" action. Only approved providers
+   with a current DBS appear in search.
+
+## Maintenance commands
+```
+python manage.py check_dbs_expiry          # mark expired DBS checks
+python manage.py purge_dbs_data --dry-run  # preview removal of old DBS data
+python manage.py purge_dbs_data            # delete old DBS photos, numbers and dates of birth
+```
+Schedule both daily in production.
+
+## Data protection
+DBS certificate photos, certificate numbers and dates of birth are special-category
+personal data. Certificates are stored in a private folder (`PRIVATE_MEDIA_ROOT`),
+never served by URL, and only viewable by staff through an authenticated view.
+Have the privacy policy, lawful basis and retention period reviewed by a qualified
+adviser before launch.
+
+## Status
+Work in progress. Not yet built: Stripe webhooks, transactional emails,
+provider and client dashboard improvements, private concerns form.

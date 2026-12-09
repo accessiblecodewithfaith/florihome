@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.utils import timezone
+from .storage import private_storage
 
 
 class ClientProfile(models.Model):
@@ -63,6 +65,9 @@ class ProviderProfile(models.Model):
         null=True, blank=True, help_text="Rate in pence, e.g. 1800 = £18.00/hr"
     )
     service_radius_km = models.PositiveIntegerField(default=15)
+    latitude = models.FloatField(null=True, blank=True, editable=False)
+    longitude = models.FloatField(null=True, blank=True, editable=False)
+
     postcode = models.CharField(max_length=10, blank=True)
 
     dbs_status = models.CharField(
@@ -97,7 +102,8 @@ class ProviderProfile(models.Model):
         verbose_name="Is your DBS certificate registered on the Update Service?",
     )
     dbs_certificate_photo = models.ImageField(
-        upload_to="dbs_certificates/", null=True, blank=True,
+        upload_to="dbs_certificates/", storage=private_storage,
+        null=True, blank=True,
         help_text="A clear photo of your DBS certificate (all four corners visible).",
     )
     dbs_consent_given = models.BooleanField(
@@ -123,9 +129,36 @@ class ProviderProfile(models.Model):
         return f"{self.user} — {self.get_category_display()} ({self.get_approval_status_display()})"
 
     @property
-    def is_bookable(self):
-        return self.approval_status == self.ApprovalStatus.APPROVED and self.stripe_onboarded
+    def dbs_is_current(self):
+        if self.dbs_status != self.DbsStatus.VERIFIED:
+            return False
+        return self.dbs_expires_at is None or self.dbs_expires_at >= timezone.localdate()
 
+    @property
+    def is_publicly_visible(self):
+        return self.approval_status == self.ApprovalStatus.APPROVED and self.dbs_is_current
+
+    @property
+    def is_bookable(self):
+        return self.is_publicly_visible and self.stripe_onboarded
+
+    def save(self, *args, **kwargs):
+        # Look up coordinates whenever the postcode changes (for distance search).
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "postcode" in update_fields:
+            previous = None
+            if self.pk:
+                previous = (
+                    ProviderProfile.objects.filter(pk=self.pk)
+                    .values_list("postcode", flat=True).first()
+                )
+            if self.postcode != previous or (self.postcode and self.latitude is None):
+                from .geo import geocode_postcode
+                coords = geocode_postcode(self.postcode)
+                self.latitude, self.longitude = coords if coords else (None, None)
+                if update_fields is not None:
+                    kwargs["update_fields"] = list(update_fields) + ["latitude", "longitude"]
+        super().save(*args, **kwargs)
 
 class Listing(models.Model):
     provider = models.ForeignKey(

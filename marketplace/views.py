@@ -1,18 +1,21 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Avg, Count, Q
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .geo import distance_km, geocode_postcode
 from .models import Listing, ProviderProfile, Booking, Review
 from .forms import ProviderProfileForm, ListingForm, ReviewForm
 from payments.pricing import calculate_booking_pricing
 from payments.services import create_booking_payment_intent, capture_booking_payment, cancel_booking_payment
-
 
 def home(request):
     """Landing page - the two-sided entry point from the business plan:
@@ -23,29 +26,101 @@ def home(request):
 def privacy_policy(request):
     return render(request, "marketplace/privacy_policy.html")
 
+def public_listings():
+    """Only listings from approved providers whose DBS is verified and has
+    not expired. An unvetted provider must never appear publicly."""
+    today = timezone.localdate()
+    return (
+        Listing.objects.filter(
+            active=True,
+            provider__approval_status=ProviderProfile.ApprovalStatus.APPROVED,
+            provider__dbs_status=ProviderProfile.DbsStatus.VERIFIED,
+        )
+        .filter(Q(provider__dbs_expires_at__isnull=True) | Q(provider__dbs_expires_at__gte=today))
+        .select_related("provider", "provider__user")
+    )
+
+
 def browse(request):
-    """Public browse/search. Only ever shows listings from approved,
-    active providers - an unapproved provider must never be bookable."""
     category = request.GET.get("category", "")
     postcode = request.GET.get("postcode", "").strip()
+    sub_type = request.GET.get("sub_type", "")
+    sort = request.GET.get("sort", "")
+    max_rate_raw = request.GET.get("max_rate", "").strip()
+    min_rating_raw = request.GET.get("min_rating", "").strip()
 
-    listings = Listing.objects.filter(
-        active=True, provider__approval_status=ProviderProfile.ApprovalStatus.APPROVED
-    ).select_related("provider", "provider__user")
+    published = Q(provider__bookings__review__published=True)
+    listings = public_listings().annotate(
+        avg_rating=Avg("provider__bookings__review__rating", filter=published),
+        review_count=Count("provider__bookings__review", filter=published, distinct=True),
+    )
 
-    if category:
+    if category in ("CARE", "CLEANING"):
         listings = listings.filter(category=category)
 
+    if sub_type:
+        listings = listings.filter(
+            Q(provider__care_type=sub_type) | Q(provider__cleaning_type=sub_type)
+        )
+
+    try:
+        max_rate = Decimal(max_rate_raw) if max_rate_raw else Decimal(0)
+    except InvalidOperation:
+        max_rate = Decimal(0)
+    if max_rate > 0:
+        listings = listings.filter(provider__hourly_rate_pence__lte=int(max_rate * 100))
+
+    try:
+        min_rating = int(min_rating_raw) if min_rating_raw else 0
+    except ValueError:
+        min_rating = 0
+    if min_rating > 0:
+        listings = listings.filter(avg_rating__gte=min_rating)
+
+    results = list(listings)
+
+    # Distance search: look up the searched postcode, keep providers whose
+    # own service radius covers it, nearest first. If the postcode cannot be
+    # looked up, fall back to a simple text match.
+    searched_coords = None
     if postcode:
-        # Simple partial match (e.g. "SW1A" matches "SW1A 1AA"). Not real
-        # distance-based search, but genuinely functional for a small
-        # early set of providers - proper radius search is a later step.
-        listings = listings.filter(provider__postcode__icontains=postcode)
+        searched_coords = geocode_postcode(postcode)
+        if searched_coords:
+            nearby = []
+            for item in results:
+                p = item.provider
+                if p.latitude is None or p.longitude is None:
+                    continue
+                d = distance_km(searched_coords[0], searched_coords[1], p.latitude, p.longitude)
+                if d <= p.service_radius_km:
+                    item.distance_km = round(d, 1)
+                    nearby.append(item)
+            results = nearby
+        else:
+            needle = postcode.replace(" ", "").upper()
+            results = [i for i in results if needle in i.provider.postcode.replace(" ", "").upper()]
+
+    far = 10 ** 9
+    if sort == "price_low":
+        results.sort(key=lambda i: i.provider.hourly_rate_pence or far)
+    elif sort == "price_high":
+        results.sort(key=lambda i: i.provider.hourly_rate_pence or 0, reverse=True)
+    elif sort == "rating":
+        results.sort(key=lambda i: i.avg_rating or 0, reverse=True)
+    elif searched_coords:
+        results.sort(key=lambda i: getattr(i, "distance_km", far))
 
     return render(request, "marketplace/browse.html", {
-        "listings": listings,
+        "listings": results,
         "selected_category": category,
         "postcode": postcode,
+        "postcode_not_found": bool(postcode) and not searched_coords,
+        "sub_type": sub_type,
+        "max_rate": max_rate_raw,
+        "min_rating": min_rating_raw,
+        "sort": sort,
+        "care_types": ProviderProfile.CareType.choices,
+        "cleaning_types": ProviderProfile.CleaningType.choices,
     })
 
 
@@ -53,8 +128,35 @@ def listing_detail(request, listing_id):
     listing = get_object_or_404(
         Listing.objects.select_related("provider", "provider__user"), id=listing_id
     )
-    return render(request, "marketplace/listing_detail.html", {"listing": listing})
+    provider = listing.provider
+    is_owner = request.user.is_authenticated and provider.user_id == request.user.id
+    if not (listing.active and provider.is_publicly_visible) and not (is_owner or request.user.is_staff):
+        raise Http404
 
+    published_reviews = Review.objects.filter(booking__provider=provider, published=True)
+    stats = published_reviews.aggregate(avg=Avg("rating"), count=Count("id"))
+    reviews = published_reviews.select_related("booking__client__user").order_by("-created_at")[:10]
+
+    return render(request, "marketplace/listing_detail.html", {
+        "listing": listing,
+        "provider": provider,
+        "rating_avg": stats["avg"],
+        "rating_count": stats["count"],
+        "reviews": reviews,
+    })
+
+
+@staff_member_required
+def dbs_certificate_download(request, profile_id):
+    """Staff-only: the ONLY way a DBS certificate photo can be viewed."""
+    if not request.user.has_perm("marketplace.change_providerprofile"):
+        raise PermissionDenied
+    profile = get_object_or_404(ProviderProfile, id=profile_id)
+    if not profile.dbs_certificate_photo:
+        raise Http404
+    response = FileResponse(profile.dbs_certificate_photo.open("rb"))
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 @login_required
 def request_booking(request, listing_id):

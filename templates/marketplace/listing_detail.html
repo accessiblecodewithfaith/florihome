@@ -1,36 +1,85 @@
 {% extends "base.html" %}
 {% load money %}
+{% block title %}{{ listing.title }} | Flori Home Circle{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-2xl px-6 py-12">
-  <h1 class="font-display text-3xl text-ink">{{ listing.title }}</h1>
-  <p class="mt-1 text-ink/60">
-    {{ listing.provider.user.get_full_name|default:listing.provider.user.username }}
-    {% if listing.provider.postcode %} · {{ listing.provider.postcode }}{% endif %}
-  </p>
+<div class="mx-auto max-w-3xl px-4 py-10 md:px-6 md:py-14">
 
-  {% if listing.provider.dbs_status == "VERIFIED" %}
-    <span class="mt-3 inline-block rounded-full bg-moss/10 px-3 py-1 text-xs text-mossDark">DBS verified</span>
+  <div class="flex items-center gap-5">
+    {% if provider.photo %}
+      <img src="{{ provider.photo.url }}" alt="{{ provider.user.get_full_name|default:provider.user.username }}" class="h-24 w-24 flex-none rounded-full object-cover ring-2 ring-clay md:h-28 md:w-28">
+    {% else %}
+      <div class="flex h-24 w-24 flex-none items-center justify-center rounded-full bg-mossLight font-display text-3xl font-bold ring-2 ring-clay md:h-28 md:w-28">
+        {{ provider.user.first_name|default:provider.user.username|slice:":1"|upper }}
+      </div>
+    {% endif %}
+    <div>
+      <h1 class="text-3xl md:text-4xl">{{ listing.title }}</h1>
+      <p class="mt-1">
+        {{ provider.user.get_full_name|default:provider.user.username }}
+        {% if provider.postcode %} &middot; {{ provider.postcode }}{% endif %}
+      </p>
+      {% if rating_count %}
+        <p class="mt-1 text-sm">&#9733; {{ rating_avg|floatformat:1 }} ({{ rating_count }} review{{ rating_count|pluralize }})</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not listing.active or not provider.is_publicly_visible %}
+    <p class="mt-6 rounded-xl border border-clay/50 bg-clayLight px-4 py-3 text-sm">
+      Preview only: this listing is not public yet (it needs an active listing, admin approval and a current DBS check).
+    </p>
   {% endif %}
 
-  <p class="mt-6 text-ink/80 leading-relaxed">{{ listing.description }}</p>
+  <div class="mt-5 flex flex-wrap gap-2">
+    {% if provider.dbs_is_current %}
+      <span class="rounded-full bg-mossLight px-3 py-1 text-xs font-semibold">
+        DBS verified{% if provider.dbs_expires_at %} &middot; valid until {{ provider.dbs_expires_at|date:"j M Y" }}{% endif %}
+      </span>
+    {% endif %}
+    {% if provider.references_verified %}
+      <span class="rounded-full bg-clayLight px-3 py-1 text-xs font-semibold">References verified</span>
+    {% endif %}
+  </div>
 
-  {% if listing.provider.bio %}
-    <div class="mt-6 rounded-md border border-ink/10 p-5">
-      <h2 class="font-display text-lg text-ink">About {{ listing.provider.user.first_name|default:"this provider" }}</h2>
-      <p class="mt-2 text-sm text-ink/70">{{ listing.provider.bio }}</p>
+  <p class="mt-6 leading-relaxed">{{ listing.description }}</p>
+
+  {% if provider.bio %}
+    <div class="mt-6 rounded-3xl border border-moss/15 bg-white p-6">
+      <h2 class="font-display text-xl font-bold">About {{ provider.user.first_name|default:"this provider" }}</h2>
+      <p class="mt-2 text-sm">{{ provider.bio }}</p>
     </div>
   {% endif %}
 
-  {% if listing.provider.hourly_rate_pence %}
-    <p class="mt-6 text-lg font-medium text-ink">{{ listing.provider.hourly_rate_pence|pence_to_pounds }} / hour</p>
+  {% if provider.hourly_rate_pence %}
+    <p class="mt-6 text-xl font-semibold">{{ provider.hourly_rate_pence|pence_to_pounds }} / hour</p>
   {% endif %}
 
-  {% if listing.provider.is_bookable %}
-    <a href="{% url 'request_booking' listing.id %}" class="mt-6 inline-block rounded-sm bg-moss px-8 py-3 text-paper hover:bg-mossDark">
+  {% if provider.is_bookable %}
+    <a href="{% url 'request_booking' listing.id %}" class="bg-moss mt-4 inline-block rounded-full px-8 py-3 font-semibold text-white">
       Request a booking
     </a>
   {% else %}
-    <p class="mt-6 text-sm text-ink/50">This provider isn't currently accepting bookings.</p>
+    <p class="mt-4 text-sm">This provider isn't currently accepting bookings.</p>
   {% endif %}
+
+  <section class="mt-12">
+    <h2 class="font-display text-2xl font-bold">Reviews</h2>
+    {% for review in reviews %}
+      <div class="mt-4 rounded-3xl border border-moss/15 bg-white p-5">
+        <p class="text-sm font-semibold">&#9733; {{ review.rating }} / 5
+          <span class="font-normal"> &middot; {{ review.booking.client.user.first_name|default:"A client" }}, {{ review.created_at|date:"M Y" }}</span>
+        </p>
+        {% if review.comment %}<p class="mt-2 text-sm">{{ review.comment }}</p>{% endif %}
+        {% if review.provider_reply %}
+          <div class="mt-3 border-l-4 border-clay pl-3 text-sm">
+            <p class="font-semibold">Reply from {{ provider.user.first_name|default:"the provider" }}</p>
+            <p>{{ review.provider_reply }}</p>
+          </div>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="mt-3 text-sm">No reviews yet.</p>
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}

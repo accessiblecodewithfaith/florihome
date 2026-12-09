@@ -1,7 +1,7 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, re_path
 from django.conf import settings
-from django.conf.urls.static import static
+from django.views.static import serve
 from django.contrib.auth import views as auth_views
 
 import marketplace.views as marketplace_views
@@ -13,7 +13,7 @@ urlpatterns = [
 
     # Marketplace
     path("", marketplace_views.home, name="home"),
-        path("privacy-policy/", marketplace_views.privacy_policy, name="privacy_policy"),
+    path("privacy-policy/", marketplace_views.privacy_policy, name="privacy_policy"),
     path("browse/", marketplace_views.browse, name="browse"),
     path("listings/<int:listing_id>/", marketplace_views.listing_detail, name="listing_detail"),
     path("listings/<int:listing_id>/book/", marketplace_views.request_booking, name="request_booking"),
@@ -27,6 +27,9 @@ urlpatterns = [
     path("dashboard/listings/<int:listing_id>/edit/", marketplace_views.edit_listing, name="edit_listing"),
     path("bookings/<int:booking_id>/review/", marketplace_views.leave_review, name="leave_review"),
 
+    # Staff-only DBS certificate viewer (private storage)
+    path("secure/dbs/<int:profile_id>/", marketplace_views.dbs_certificate_download, name="dbs_certificate_download"),
+
     # Accounts
     path("signup/", accounts_views.signup, name="signup"),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html"), name="login"),
@@ -34,7 +37,7 @@ urlpatterns = [
 
     # Payments
     path("dashboard/payouts/", payments_views.stripe_onboarding, name="stripe_onboarding"),
-]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # Public provider photos ONLY. Nothing else in media/ is served.
+    re_path(r"^media/(?P<path>provider_photos/.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+]
